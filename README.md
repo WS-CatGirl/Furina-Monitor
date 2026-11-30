@@ -39,6 +39,39 @@ go build -o monitor .
 docker exec -u 1000:1000 go-build sh -c 'cd /src && CGO_ENABLED=0 go build -o /out/monitor.new .'
 ```
 
+## 跨平台编译
+
+本项目**纯 Go、无 cgo 依赖**，任一平台装了 Go 都能交叉编译到其他平台。
+
+```bash
+# Linux / macOS
+./build.sh          # 只编本机
+./build.sh all      # 编全部目标平台（windows/linux/darwin × amd64/arm64）
+
+# Windows PowerShell
+.\build.ps1         # 只编本机
+.\build.ps1 all     # 编全部目标平台
+
+# 手动交叉编译
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o monitor .
+```
+
+编译产物在 `dist/<os>-<arch>/`，单文件约 6–7 MB（`-s -w` 已去符号表）。
+
+### 平台支持说明
+
+| 平台 | 编译 | 运行 |
+|---|---|---|
+| Linux amd64 / arm64 | ✅ | ✅ 完整功能 |
+| Windows amd64 | ✅ | ⚠️ 可启动，系统类/运维类功能不可用 |
+| macOS amd64 / arm64 | ✅ | ⚠️ 同上 |
+
+**为什么 Windows/macOS 只能"能跑但不完整"**：面板大量采集 Linux 特性——`/proc`、systemd（`systemctl`）、ufw、Samba、Tailscale、Docker socket、`/home/samba/shared` 存储扫描。这些在非 Linux 上会返回空/错误，但 Web 服务、登录、基础 CPU/内存/磁盘指标仍可显示（gopsutil 本身跨平台）。
+
+### helper（homelab-agent）
+
+`helper/` 是独立小模块，同样可交叉编译（`cd helper && go build`），但它的实际用途是 Linux 宿主机上的只读命令桥，非 Linux 环境不建议运行。
+
 ## 运行
 
 ```bash
