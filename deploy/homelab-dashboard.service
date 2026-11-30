@@ -1,0 +1,25 @@
+[Unit]
+Description=Homelab Monitor Dashboard (furina-homelab)
+Documentation=https://ws-catgirl.top
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+Type=notify
+User=furina
+Group=furina
+WorkingDirectory=/home/furina/monitor
+EnvironmentFile=/home/furina/monitor/.env
+Environment=DASHBOARD_WEB_DIR=/home/furina/monitor/web
+Environment=DASHBOARD_ASSETS_DIR=/home/samba/shared/Temp
+ExecStart=/home/furina/monitor/monitor
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=3
+MemoryMax=512M
+WatchdogSec=60
+TimeoutStopSec=10
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,27 @@
+services:
+  dashboard:
+    build: .
+    container_name: dashboard
+    hostname: furina-homelab
+    restart: unless-stopped
+    # 例外：需要 LAN + Tailscale 直连访问，靠 UFW 严格限制来源，不放公网
+    ports:
+      - "0.0.0.0:9000:9000"
+    volumes:
+      # 只读挂载 docker.sock，用于读取容器列表
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      # 动态背景/头像素材（SMB Temp），只读
+      - "/home/samba/shared/Temp:/assets:ro"
+      # 前端文件挂载，改前端无需重新 build 镜像
+      - "./web:/app/web:ro"
+      # 宿主机只读命令代理（systemctl/ss/smbstatus）
+      - "/run/homelab-agent:/run/homelab-agent"
+    environment:
+      - TZ=Asia/Shanghai
+      - DASHBOARD_ADMIN_PASSWORD=${DASHBOARD_ADMIN_PASSWORD}
+    networks:
+      - homelab-net
+
+networks:
+  homelab-net:
+    external: true

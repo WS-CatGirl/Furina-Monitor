@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Furina Homelab</title>
+  <link rel="stylesheet" href="/style.css?v=20261201a">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+</head>
+<body>
+  <video id="bgVideo" class="video-bg" autoplay muted playsinline webkit-playsinline preload="auto"></video>
+  <div id="bgFallback" class="bg-fallback"></div>
+  <div class="bg-caustics"></div>
+  <div class="bg-overlay"></div>
+
+  <!-- 侧栏 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-icon">🌊</span>
+      <div class="brand-text">Furina<span>Homelab</span></div>
+      <button class="sb-collapse" id="sbCollapse" title="收起侧栏" aria-label="收起侧栏">⇤</button>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-group">概览</div>
+      <a class="nav-item" data-page="welcome" href="#/welcome"><span class="ni">✨</span>欢迎</a>
+      <a class="nav-item" data-page="overview" href="#/overview"><span class="ni">🌊</span>总览</a>
+
+      <div class="nav-group">运行</div>
+      <a class="nav-item" data-page="system" href="#/system"><span class="ni">🖥️</span>系统</a>
+      <a class="nav-item" data-page="services" href="#/services"><span class="ni">⚙️</span>服务</a>
+      <a class="nav-item" data-page="docker" href="#/docker"><span class="ni">🐳</span>Docker</a>
+      <a class="nav-item" data-page="timers" href="#/timers"><span class="ni">⏰</span>定时任务</a>
+
+      <div class="nav-group">网络</div>
+      <a class="nav-item" data-page="ports" href="#/ports"><span class="ni">🔌</span>端口</a>
+      <a class="nav-item" data-page="firewall" href="#/firewall"><span class="ni">🛡️</span>防火墙</a>
+      <a class="nav-item" data-page="network" href="#/network"><span class="ni">🌐</span>网络</a>
+      <a class="nav-item" data-page="probes" href="#/probes"><span class="ni">📡</span>探测</a>
+
+      <div class="nav-group">访问与安全</div>
+      <a class="nav-item" data-page="ssh" href="#/ssh"><span class="ni">🔑</span>SSH</a>
+      <a class="nav-item" data-page="sudo" href="#/sudo"><span class="ni">📜</span>Sudo</a>
+      <a class="nav-item" data-page="smb" href="#/smb"><span class="ni">📁</span>SMB</a>
+
+      <div class="nav-group">数据</div>
+      <a class="nav-item" data-page="history" href="#/history"><span class="ni">📈</span>历史</a>
+      <a class="nav-item" data-page="mysql" href="#/mysql"><span class="ni">🗄️</span>MySQL</a>
+      <a class="nav-item" data-page="storage" href="#/storage"><span class="ni">💾</span>存储</a>
+    </nav>
+    <div class="sidebar-foot">
+      <span class="dot-live"></span><span id="sideHost">furina-homelab</span>
+      <div class="sf-sub">自动刷新 · <span id="sideTime">--:--</span></div>
+      <div class="sf-sub" id="authState"></div>
+    </div>
+  </aside>
+  <div class="side-mask" id="sideMask"></div>
+  <button class="menu-btn" id="menuBtn" aria-label="菜单">☰</button>
+
+  <div class="page" id="page">
+    <!-- ========== 欢迎 ========== -->
+    <section class="view" id="view-welcome">
+      <div class="welcome-stage">
+        <div class="welcome-stage-card">
+          <div class="ws-avatar-wrap"><img id="wAvatar" class="ws-avatar" alt="avatar" src=""></div>
+          <p class="ws-greet" id="wGreet">你好呀～</p>
+          <h1 class="ws-title" id="wTitle">欢迎来到 Furina Homelab</h1>
+          <p class="ws-tip" id="wTip">今天也要元气满满喵～</p>
+          <div class="ws-clock" id="wClock">--:--:--</div>
+          <div class="ws-actions"><a class="ws-btn" href="#/overview">进入仪表盘 →</a></div>
+          <div class="ws-bgbar">
+            <button class="ws-bgbtn" id="wsPrev" type="button" title="上一张壁纸">‹</button>
+            <button class="ws-bgbtn ws-bgmode" id="wsMode" type="button" title="切换播放模式">▶ 自动下一张</button>
+            <button class="ws-bgbtn" id="wsNext" type="button" title="下一张壁纸">›</button>
+          </div>
+        </div>
+        <p class="ws-hint">· 枫丹水下要塞 · 动态背景欣赏 ·</p>
+      </div>
+    </section>
+
+    <!-- ========== 总览 ========== -->
+    <section class="view" id="view-overview" hidden>
+      <header class="hero">
+        <div class="hero-left">
+          <div class="avatar-wrap">
+            <div class="avatar-glow"></div>
+            <img id="avatar" class="avatar" alt="avatar" src="">
+          </div>
+          <div class="hero-text">
+            <p class="greeting" id="greeting">你好呀～</p>
+            <h1 class="welcome" id="welcome">欢迎来到 Furina Homelab</h1>
+            <p class="tip" id="tip">今天也要元气满满喵～</p>
+          </div>
+        </div>
+        <div class="hero-right">
+          <div class="clock" id="clock">--:--:--</div>
+          <div class="date" id="date">----</div>
+        </div>
+      </header>
+
+      <main class="grid">
+        <section class="card card-full health-bar" id="healthBar">
+          <div class="hb-head">
+            <span class="card-title">系统健康</span>
+            <span class="hb-note" id="hbNote">采集数据中…</span>
+          </div>
+          <div class="hb-pills" id="hbPills"></div>
+        </section>
+
+        <section class="card card-cpu clickable" data-goto="system" title="点击查看系统详情">
+          <div class="card-head"><span class="card-title">CPU</span><span class="card-sub" id="cpuModel">-</span></div>
+          <div class="cpu-main">
+            <div class="big-num"><span id="cpuPct">--</span><small>%</small></div>
+            <div class="cores" id="cpuCores"></div>
+          </div>
+          <canvas class="spark" id="cpuSpark"></canvas>
+        </section>
+
+        <section class="card card-mem clickable" data-goto="system" title="点击查看系统详情">
+          <div class="card-head"><span class="card-title">内存</span><span class="card-sub">MEMORY</span></div>
+          <div class="mem-main">
+            <div class="donut" id="memDonut"><div class="donut-inner"><span id="memPct">--</span><small>%</small></div></div>
+            <div class="mem-detail">
+              <div class="row"><span>已用</span><b id="memUsed">--</b></div>
+              <div class="row"><span>总量</span><b id="memTotal">--</b></div>
+              <div class="row swap"><span>Swap</span><b id="memSwap">--</b></div>
+            </div>
+          </div>
+          <canvas class="spark" id="memSpark"></canvas>
+        </section>
+
+        <section class="card card-disk clickable" data-goto="system" title="点击查看系统详情">
+          <div class="card-head"><span class="card-title">磁盘</span><span class="card-sub">DISK</span></div>
+          <div class="disk-list" id="diskList"></div>
+          <canvas class="spark" id="diskSpark"></canvas>
+        </section>
+
+        <section class="card card-load clickable" data-goto="system" title="点击查看系统详情">
+          <div class="card-head"><span class="card-title">负载</span><span class="card-sub">LOAD</span></div>
+          <div class="load-row">
+            <div class="load-item"><b id="load1">-</b><span>1m</span></div>
+            <div class="load-item"><b id="load5">-</b><span>5m</span></div>
+            <div class="load-item"><b id="load15">-</b><span>15m</span></div>
+          </div>
+        </section>
+
+        <section class="card card-temp clickable" data-goto="system" title="点击查看系统详情">
+          <div class="card-head"><span class="card-title">温度</span><span class="card-sub" id="tempZone">THERMAL</span></div>
+          <div class="temp-main">
+            <div class="big-num"><span id="tempVal">--</span><small>°C</small></div>
+            <div class="temp-bar"><div class="temp-fill" id="tempFill"></div></div>
+            <div class="temp-state" id="tempState">正常</div>
+          </div>
+          <canvas class="spark" id="tempSpark"></canvas>
+        </section>
+
+        <section class="card card-net card-wide clickable" data-goto="network" title="点击查看网络详情">
+          <div class="card-head"><span class="card-title">网络</span><span class="card-sub">120s</span></div>
+          <div class="net-heads">
+            <div class="net-item down"><span class="arrow">↓</span><b id="netRx">--</b><small>/s</small><span class="net-total">累计 <i id="netRxTotal">--</i></span></div>
+            <div class="net-item up"><span class="arrow">↑</span><b id="netTx">--</b><small>/s</small><span class="net-total">累计 <i id="netTxTotal">--</i></span></div>
+            <div class="net-peak" id="netPeak">峰值 --</div>
+          </div>
+          <canvas id="netChart" class="net-chart"></canvas>
+        </section>
+
+        <section class="card card-docker card-full clickable" id="cardDocker" data-goto="docker" title="点击查看 Docker 详情">
+          <div class="card-head"><span class="card-title">Docker</span><span class="card-sub"><span id="dockRunning">0</span>/<span id="dockTotal">0</span> 运行中</span></div>
+          <div class="docker-list" id="dockerList"></div>
+        </section>
+
+        <section class="card card-full" id="cardEvents">
+          <div class="card-head"><span class="card-title">最近事件</span><span class="card-sub" id="eventsSub">近 24 小时</span></div>
+          <div class="event-list" id="eventList"><div class="ev-empty">加载中…</div></div>
+        </section>
+      </main>
+    </section>
+
+    <!-- ========== 系统 ========== -->
+    <section class="view" id="view-system" hidden>
+      <div class="view-head">
+        <h2>🖥️ 系统</h2>
+        <p>CPU / 内存 / 磁盘 / 负载 / 温度 / 网络 / 运行时间 的详细视图</p>
+      </div>
+      <main class="grid">
+        <section class="card card-cpu">
+          <div class="card-head"><span class="card-title">CPU</span><span class="card-sub" id="sysCpuModel">-</span></div>
+          <div class="cpu-main">
+            <div class="big-num"><span id="sysCpuPct">--</span><small>%</small></div>
+            <div class="cores cores-lg" id="sysCpuCores"></div>
+          </div>
+        </section>
+
+        <section class="card card-mem">
+          <div class="card-head"><span class="card-title">内存</span><span class="card-sub">MEMORY</span></div>
+          <div class="mem-main">
+            <div class="donut" id="sysMemDonut"><div class="donut-inner"><span id="sysMemPct">--</span><small>%</small></div></div>
+            <div class="mem-detail">
+              <div class="row"><span>已用</span><b id="sysMemUsed">--</b></div>
+              <div class="row"><span>总量</span><b id="sysMemTotal">--</b></div>
+              <div class="row swap"><span>Swap</span><b id="sysMemSwap">--</b></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card card-disk">
+          <div class="card-head"><span class="card-title">磁盘</span><span class="card-sub">DISK</span></div>
+          <div class="disk-list" id="sysDiskList"></div>
+        </section>
+
+        <section class="card card-load">
+          <div class="card-head"><span class="card-title">负载</span><span class="card-sub">LOAD</span></div>
+          <div class="load-row">
+            <div class="load-item"><b id="sysLoad1">-</b><span>1m</span></div>
+            <div class="load-item"><b id="sysLoad5">-</b><span>5m</span></div>
+            <div class="load-item"><b id="sysLoad15">-</b><span>15m</span></div>
+          </div>
+        </section>
+
+        <section class="card card-temp">
+          <div class="card-head"><span class="card-title">温度</span><span class="card-sub" id="sysTempZone">THERMAL</span></div>
+          <div class="temp-main">
+            <div class="big-num"><span id="sysTempVal">--</span><small>°C</small></div>
+            <div class="temp-bar"><div class="temp-fill" id="sysTempFill"></div></div>
+            <div class="temp-state" id="sysTempState">正常</div>
+          </div>
+        </section>
+
+        <section class="card card-net card-wide">
+          <div class="card-head"><span class="card-title">网络（120 秒）</span><span class="card-sub" id="sysNetPeak">峰值 --</span></div>
+          <canvas id="sysNetChart" class="net-chart net-chart-lg"></canvas>
+        </section>
+
+        <section class="card card-full">
+          <div class="card-head"><span class="card-title">运行时间</span><span class="card-sub">UPTIME</span></div>
+          <div class="big-num"><span id="sysUptime">--</span></div>
+        </section>
+      </main>
+    </section>
+
+    <!-- ========== 服务 ========== -->
+    <section class="view" id="view-services" hidden>
+      <div class="view-head"><h2>⚙️ 服务</h2><p>运行中的 systemd 服务（悬停查看描述）</p></div>
+      <div class="card">
+        <div class="card-title"><h3>运行中的服务</h3><span class="muted" id="servicesCount"></span></div>
+        <div id="servicesChips" class="chip-wrap"><span class="muted">加载中…</span></div>
+      </div>
+    </section>
+
+    <!-- ========== Docker ========== -->
+    <section class="view" id="view-docker" hidden>
+      <div class="view-head"><h2>🐳 Docker</h2><p>容器 / 网络 / 端口映射 / 访问标签</p></div>
+      <div class="card">
+        <div class="card-title"><h3>容器列表</h3><span class="muted" id="dockerCount"></span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>名称</th><th>镜像</th><th>状态</th><th>网络</th><th>端口映射</th><th>访问</th></tr></thead>
+            <tbody id="dockerBody"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 端口 ========== -->
+    <section class="view" id="view-ports" hidden>
+      <div class="view-head"><h2>🔌 端口</h2><p>监听端口（ss -tlnp）</p></div>
+      <div class="card">
+        <div class="card-title"><h3>监听端口</h3><span class="muted" id="portsCount"></span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>地址</th><th>端口</th><th>协议</th><th>进程</th><th>PID</th></tr></thead>
+            <tbody id="portsBody"><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 防火墙 ========== -->
+    <section class="view" id="view-firewall" hidden>
+      <div class="view-head"><h2>🛡️ 防火墙</h2><p>UFW 状态与规则</p></div>
+      <div class="card">
+        <div class="card-title"><h3>状态</h3><span class="muted" id="ufwState"></span></div>
+        <div class="kv-row" id="ufwSummary"><span class="muted">加载中…</span></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="card-title"><h3>规则</h3><span class="muted" id="ufwCount"></span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>规则</th><th>动作</th><th>来源</th><th>注释</th></tr></thead>
+            <tbody id="ufwBody"><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== SSH ========== -->
+    <section class="view" id="view-ssh" hidden>
+      <div class="view-head"><h2>🔑 SSH</h2><p>会话与公钥</p></div>
+      <div class="card">
+        <div class="card-title"><h3>在线会话</h3><span class="muted" id="sshSessionCount"></span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>用户</th><th>TTY</th><th>来源</th><th>登录时间</th><th>空闲</th><th>PID</th></tr></thead>
+            <tbody id="sshSessionsBody"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="card-title"><h3>公钥指纹</h3><span class="muted" id="sshKeyCount"></span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>用户</th><th>类型</th><th>指纹</th><th>注释</th></tr></thead>
+            <tbody id="sshKeysBody"><tr><td colspan="4" class="muted">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== Sudo ========== -->
+    <section class="view" id="view-sudo" hidden>
+      <div class="view-head"><h2>📜 Sudo</h2><p>Sudo 请求审计（journalctl）</p></div>
+      <div class="card">
+        <div class="card-title"><h3>最近记录</h3><span class="muted" id="sudoCount"></span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>时间</th><th>用户</th><th>TTY</th><th>工作目录</th><th>目标用户</th><th>命令</th></tr></thead>
+            <tbody id="sudoBody"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== SMB ========== -->
+    <section class="view" id="view-smb" hidden>
+      <div class="view-head"><h2>📁 SMB</h2><p>SMB 在线用户（smbstatus --json）</p></div>
+      <div class="card">
+        <div class="card-title"><h3>在线会话</h3><span class="muted" id="smbCount"></span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>用户</th><th>来源</th><th>协议</th><th>加密</th><th>登录时间</th></tr></thead>
+            <tbody id="smbBody"><tr><td colspan="5" class="muted">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 探测 ========== -->
+    <section class="view" id="view-probes" hidden>
+      <div class="view-head"><h2>📡 服务探测</h2><p>17 个目标 · 2s 一轮 · 连续 3 次失败标记异常并推送 ntfy</p></div>
+      <div class="card">
+        <div class="kv-row" id="probeSummary"><span class="muted">加载中…</span></div>
+      </div>
+      <div class="probe-grid" id="probeGrid"></div>
+      <div class="card" style="margin-top:16px">
+        <h3>成功率 / 延迟趋势（1 小时）</h3>
+        <div class="echart-box"><div id="probeTrendChart" style="width:100%;height:100%"></div></div>
+      </div>
+    </section>
+
+    <!-- ========== 历史 ========== -->
+    <section class="view" id="view-history" hidden>
+      <div class="view-head"><h2>📈 历史</h2><p>31 天指标与探测历史 · 可拖动缩放</p></div>
+      <div class="range-bar" id="histRange">
+        <button class="active" data-range="1h">1 小时</button>
+        <button data-range="24h">24 小时</button>
+        <button data-range="7d">7 天</button>
+        <button data-range="31d">31 天</button>
+      </div>
+      <div class="card"><div class="echart-box" id="histChart1"></div></div>
+      <div class="card" style="margin-top:14px"><div class="echart-box" id="histChart2"></div></div>
+      <div class="card" style="margin-top:14px"><div class="echart-box" id="histChart3"></div></div>
+      <div class="card" style="margin-top:14px"><div class="echart-box" id="histChart4"></div></div>
+      <div class="card" style="margin-top:14px"><div class="echart-box" id="histProbeChart"></div></div>
+    </section>
+
+    <!-- ========== 网络 ========== -->
+    <section class="view" id="view-network" hidden>
+      <div class="view-head"><h2>🌐 网络</h2><p>实时速率 + 累计流量 + 120 秒折线</p></div>
+      <main class="grid">
+        <section class="card net-hero card-full">
+          <div class="net-hero-row">
+            <div class="net-hero-item down">
+              <span class="arrow">↓</span>
+              <div><b id="pageNetRx">--</b><small> /s</small><span class="net-hero-label">实时下行</span></div>
+            </div>
+            <div class="net-hero-item up">
+              <span class="arrow">↑</span>
+              <div><b id="pageNetTx">--</b><small> /s</small><span class="net-hero-label">实时上行</span></div>
+            </div>
+            <div class="net-hero-item">
+              <div><b id="pageNetRxTotal">--</b><span class="net-hero-label">累计下行</span></div>
+              <div><b id="pageNetTxTotal">--</b><span class="net-hero-label">累计上行</span></div>
+            </div>
+          </div>
+        </section>
+        <section class="card card-full">
+          <div class="card-head"><span class="card-title">120 秒速率折线</span><span class="card-sub" id="pageNetPeak">峰值 --</span></div>
+          <canvas id="pageNetChart" class="net-chart net-chart-xl"></canvas>
+        </section>
+      </main>
+    </section>
+
+    <!-- ========== MySQL ========== -->
+    <section class="view" id="view-timers" hidden>
+      <div class="view-head"><h2>⏰ 定时任务</h2><p>systemd timers 与 cron 计划任务</p></div>
+      <div class="card table-card">
+        <h3>systemd timers（<span id="timersCount">-</span>）</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>定时器</th><th>关联服务</th><th>下次触发</th><th>剩余</th><th>上次执行</th><th>距今</th></tr></thead>
+            <tbody id="timersBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card table-card">
+        <h3>cron（/etc/cron.d）</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>文件</th><th>计划</th><th>用户</th><th>命令</th></tr></thead>
+            <tbody id="cronBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <section class="view" id="view-mysql" hidden>
+      <div class="view-head"><h2>🗄️ MySQL</h2><p>数据库状态（仅管理员登录后可见）</p></div>
+      <div class="card">
+        <div class="kv-row" id="mysqlSummary"><span class="muted">加载中…</span></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>数据表</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>表名</th><th>行数</th><th>数据大小</th><th>索引大小</th><th>引擎</th></tr></thead>
+            <tbody id="mysqlTablesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <section class="view" id="view-storage" hidden>
+      <div class="view-head"><h2>💾 存储详情</h2><p>文件类型占用（SMB 共享目录，仅管理员登录后可见）</p></div>
+      <div class="card">
+        <div class="kv-row" id="storageSummary"><span class="muted">扫描中…</span></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>按类型占用</h3>
+        <div id="storageBars"></div>
+      </div>
+      <div class="grid" style="margin-top:16px">
+        <div class="card">
+          <h3>Top 目录</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>目录</th><th>大小</th><th>占比</th></tr></thead>
+              <tbody id="storageDirs"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>最大文件</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>文件</th><th>大小</th></tr></thead>
+              <tbody id="storageFiles"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>💡 空间建议</h3>
+        <ul class="storage-tips" id="storageTips"></ul>
+      </div>
+    </section>
+  </div>
+
+
+  <!-- 欢迎横幅（毛玻璃） -->
+  <div class="welcome-mask" id="welcomeMask" style="display:none">
+    <div class="welcome-banner" id="welcomeBanner">
+      <button class="wb-close" id="wbClose" title="关闭">×</button>
+      <div class="wb-avatar"><img id="wbAvatar" alt="芙宁娜"></div>
+      <div class="wb-content">
+        <div class="wb-tag">🌊 枫丹水下要塞 · 欢迎回来</div>
+        <h2 id="wbTitle">欢迎回到 Furina Homelab</h2>
+        <p class="wb-greet" id="wbGreet">…</p>
+        <div class="wb-tip" id="wbTip">💡 …</div>
+        <div class="wb-actions">
+          <button class="wb-btn" id="wbEnter">进入仪表盘</button>
+          <button class="wb-btn ghost" id="wbSkip">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="auth-gate" id="authGate" hidden>
+    <div class="ag-card">
+      <div class="ag-icon">🔒</div>
+      <h2>这个页面需要登录</h2>
+      <p>服务、Docker、探测、历史、MySQL 等数据只对已登录用户开放。</p>
+      <button class="ag-btn" id="agLogin">登录后查看</button>
+    </div>
+  </div>
+
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <button class="login-close" id="loginClose" title="关闭">×</button>
+      <div class="login-head">
+        <div class="login-logo">🌸</div>
+        <h2>FuriNa Homelab</h2>
+        <p class="small">登录后可查看服务 / Docker / 安全审计 / 探测 / 历史 / MySQL</p>
+      </div>
+      <label class="login-field">
+        <span>用户名</span>
+        <input id="loginUser" placeholder="WS-CatGirl" autocomplete="username">
+      </label>
+      <label class="login-field">
+        <span>密码</span>
+        <input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password">
+      </label>
+      <button id="loginBtn">登 录</button>
+      <div class="login-err" id="loginErr"></div>
+      <div class="login-foot">访客可直接浏览 总览 / 系统 / 网络</div>
+    </div>
+  </div>
+
+  <script src="/vendor/echarts.min.js"></script>
+  <script src="/app.js?v=20261201a"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+[Unit]
+Description=Homelab Agent - read-only host command bridge for dashboard
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/homelab-agent
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

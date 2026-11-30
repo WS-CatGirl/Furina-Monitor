@@ -1,0 +1,20 @@
+# 编译产物
+/monitor
+/monitor.*
+*.exe
+
+# 环境变量（含密码）
+.env
+
+# 备份
+*.bak-*
+backup-*/
+
+# 本地工具与素材（只作本地备份，不入库）
+/tools/
+/assets/
+*.tar
+*.zip
+
+# 计划书（仅本地，不提交）
+/PLAN.md
