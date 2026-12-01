@@ -7,8 +7,12 @@ on:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: scan hardcoded secrets
+    defaults:
+      run:
         shell: bash
+    steps:
+      - name: checkout (manual, no GitHub dependency)
+        run: |
+          git clone --depth 1 "http://x-access-token:${{ github.token }}@gitea:3000/${{ github.repository }}.git" .
+      - name: scan hardcoded secrets
         run: bash scripts/security-scan.sh .
