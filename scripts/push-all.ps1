@@ -1,4 +1,4 @@
-# 一键推送到所有远程（instrument: Furina-Monitor）
+﻿# 一键推送到所有远程（instrument: Furina-Monitor）
 # 用法：在仓库根目录运行  .\scripts\push-all.ps1 [分支名]
 param([string]$Branch = "main")
 
