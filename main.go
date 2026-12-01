@@ -707,6 +707,7 @@ func main() {
 	mux.HandleFunc("/api/probe-history", requireAuth(handleProbeHistory))
 	mux.HandleFunc("/api/mysql", requireAuth(handleMySQL))
 	mux.HandleFunc("/api/storage", requireAuth(handleStorage))
+	mux.HandleFunc("/api/devices", requireAuth(handleDevices))
 
 	mux.HandleFunc("/api/stats", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, collect())

@@ -122,9 +122,30 @@ function isModuleSet() {
   return new Set(cfg.modules);
 }
 
+const CAP_MAP = {
+  docker: "docker",
+  firewall: "ufw",
+  smb: "smb",
+  mysql: "mysql",
+  services: "agent",
+  ports: "agent",
+  ssh: "agent",
+  sudo: "agent",
+  timers: "agent",
+};
+
+function capAllows(page) {
+  const cfg = state.cfg;
+  if (!cfg || !cfg.capabilities) return true;
+  const key = CAP_MAP[page];
+  if (!key) return true;
+  return cfg.capabilities[key] !== false;
+}
+
 function isModuleEnabled(page) {
   const set = isModuleSet();
-  return !set || set.has(page);
+  if (set && !set.has(page)) return false;
+  return capAllows(page);
 }
 
 function firstEnabledPage() {
@@ -145,14 +166,18 @@ function applyConfig() {
   }
   const enabled = isModuleSet();
   document.querySelectorAll(".nav-item").forEach((el) => {
-    if (!enabled) { el.style.display = ""; return; }
-    el.style.display = enabled.has(el.dataset.page) ? "" : "none";
+    const p = el.dataset.page;
+    const show = (!enabled || enabled.has(p)) && capAllows(p);
+    el.style.display = show ? "" : "none";
   });
   document.querySelectorAll(".nav-group").forEach((g) => {
     const items = Array.from(g.querySelectorAll(".nav-item"));
     const visible = items.some((i) => i.style.display !== "none");
     g.style.display = visible ? "" : "none";
   });
+  const dockerOK = !cfg || !cfg.capabilities || cfg.capabilities.docker !== false;
+  const dockCard = $("cardDocker");
+  if (dockCard) dockCard.style.display = dockerOK ? "" : "none";
 }
 
 function pickAvatarURL() {
@@ -367,6 +392,7 @@ function route() {
   if (page === "mysql") loadMySQL();
   if (page === "storage") loadStorage();
   if (page === "timers") loadTimers();
+  if (page === "network") loadDevices();
   if (page === "probes") loadProbes();
   scheduleStats();
 }
@@ -536,6 +562,37 @@ function renderNetwork(st) {
   drawNetChart("pageNetChart", "pageNetPeak", net.history || []);
 }
 
+async function loadDevices() {
+  const tbody = document.querySelector("#devicesTable tbody");
+  const sub = $("devicesSub");
+  if (!tbody) return;
+  if (!isLoggedIn()) {
+    tbody.innerHTML = '<tr><td colspan="4" class="muted">需登录后查看</td></tr>';
+    if (sub) sub.textContent = "ARP 邻居表 · 需登录";
+    return;
+  }
+  try {
+    const res = await fetch("/api/devices", { cache: "no-store" });
+    if (res.status === 401) {
+      tbody.innerHTML = '<tr><td colspan="4" class="muted">需登录后查看</td></tr>';
+      return;
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const list = await res.json();
+    if (!Array.isArray(list) || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="muted">暂无 ARP 记录</td></tr>';
+      if (sub) sub.textContent = "ARP 邻居表 · 空";
+      return;
+    }
+    if (sub) sub.textContent = "ARP 邻居表 · " + list.length + " 台";
+    tbody.innerHTML = list.map((d) =>
+      "<tr><td>" + esc(d.ip) + '</td><td class="mono">' + esc(d.mac) + "</td><td>" + esc(d.dev) + "</td><td>" + esc(d.state) + "</td></tr>"
+    ).join("");
+  } catch (e) {
+    tbody.innerHTML = '<tr><td colspan="4" class="muted">加载失败</td></tr>';
+  }
+}
+
 function renderAll(st) {
   const page = currentPage();
   if (page === "overview") renderOverview(st);
@@ -700,6 +757,7 @@ async function doLogin() {
       updateAuthUI();
       loadHealthExtra();
       loadEvents();
+      loadDevices();
       route();
       lastMsg = "";
       break;
@@ -1395,14 +1453,17 @@ function applyHealth(st) {
   const pct = function (v) { return (v === null || v === undefined || !isFinite(v)) ? "--" : v.toFixed(0) + "%"; };
   const bads = [], warns = [], pills = [];
 
-  // 容器
-  const dock = st.docker || { containers: [] };
-  const stopped = (dock.containers || []).filter(function (c) { return c.state !== "running"; }).length;
-  if (stopped > 0) {
-    warns.push("容器 " + stopped + " 个非运行");
-    pills.push(healthPill("容器", "warn", (dock.running || 0) + "/" + (dock.total || 0)));
-  } else {
-    pills.push(healthPill("容器", "ok", (dock.running || 0) + "/" + (dock.total || 0)));
+  // 容器（本机没有 Docker 时跳过该 pill）
+  const dockerOK = !state.cfg || !state.cfg.capabilities || state.cfg.capabilities.docker !== false;
+  if (dockerOK) {
+    const dock = st.docker || { containers: [] };
+    const stopped = (dock.containers || []).filter(function (c) { return c.state !== "running"; }).length;
+    if (stopped > 0) {
+      warns.push("容器 " + stopped + " 个非运行");
+      pills.push(healthPill("容器", "warn", (dock.running || 0) + "/" + (dock.total || 0)));
+    } else {
+      pills.push(healthPill("容器", "ok", (dock.running || 0) + "/" + (dock.total || 0)));
+    }
   }
 
   // 磁盘

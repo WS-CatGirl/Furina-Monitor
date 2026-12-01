@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Furina Homelab</title>
-  <link rel="stylesheet" href="/style.css?v=20261201b">
+  <link rel="stylesheet" href="/style.css?v=20261201c">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
 </head>
 <body>
@@ -396,6 +396,15 @@
           <div class="card-head"><span class="card-title">120 秒速率折线</span><span class="card-sub" id="pageNetPeak">峰值 --</span></div>
           <canvas id="pageNetChart" class="net-chart net-chart-xl"></canvas>
         </section>
+        <section class="card card-full">
+          <div class="card-head"><span class="card-title">局域网设备</span><span class="card-sub" id="devicesSub">ARP 邻居表 · 自动</span></div>
+          <div class="table-wrap">
+            <table class="data-table" id="devicesTable">
+              <thead><tr><th>IP</th><th>MAC</th><th>网卡</th><th>状态</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </section>
 
@@ -523,6 +532,6 @@
   </div>
 
   <script src="/vendor/echarts.min.js"></script>
-  <script src="/app.js?v=20261201b"></script>
+  <script src="/app.js?v=20261201c"></script>
 </body>
 </html>
