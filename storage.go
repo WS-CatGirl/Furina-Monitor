@@ -45,7 +45,8 @@ type storageResult struct {
 	Suggestions  []string      `json:"suggestions"`
 }
 
-const storageRoot = "/home/samba/shared"
+// storageRoot：要扫描的共享根目录，可用 STORAGE_ROOT 覆盖（模板使用者改成自己的路径）。
+var storageRoot = getenvDefault("STORAGE_ROOT", "/home/samba/shared")
 
 var (
 	storageMu    sync.RWMutex

@@ -1,0 +1,6 @@
+[
+  { "id": "dashboard", "name": "仪表盘 API", "kind": "http", "target": "http://127.0.0.1:9000/api/health" },
+  { "id": "nginx", "name": "Nginx", "kind": "http", "target": "https://127.0.0.1/" },
+  { "id": "mysql", "name": "MySQL", "kind": "tcp", "target": "127.0.0.1:3306" },
+  { "id": "gateway", "name": "局域网网关", "kind": "tcp", "target": "192.168.1.1:80" }
+]

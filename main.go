@@ -28,10 +28,10 @@ import (
 const netHistoryLen = 120
 
 var (
-	addr       = ":9000"
+	addr       = getenvDefault("LISTEN_ADDR", ":9000")
 	assetsDir  = getenvDefault("DASHBOARD_ASSETS_DIR", "/assets") // SMB Temp
 	webDir     = getenvDefault("DASHBOARD_WEB_DIR", "/app/web")
-	helperSock = "/run/homelab-agent/agent.sock"
+	helperSock = getenvDefault("AGENT_SOCKET", "/run/homelab-agent/agent.sock")
 )
 
 // memWatchLoop 每 5 分钟记录一次堆内存与 goroutine 数，便于定位内存增长。

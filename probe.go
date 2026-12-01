@@ -4,15 +4,16 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/http"
+	"os"
+	"strings"
 	"sync"
 	"time"
-
-	"strings"
 )
 
 // ---------- 服务探测 ----------
@@ -34,30 +35,56 @@ type ProbeState struct {
 	Last    string      `json:"last"`
 }
 
-// 17 个探测目标：本机 / 局域网 / 公网 / DNS / 外部网站 / Docker 服务 / CF 隧道
+// 内置默认探测目标：本机 / 局域网 / 公网 / DNS / 外部网站 / Docker 服务 / CF 隧道。
+// 注意：这些是本部署环境的目标；模板使用者应通过 PROBE_TARGETS_FILE 提供自己的 JSON 清单。
 // 注意：dashboard 已迁到宿主机 systemd（非容器），桥接容器用 127.0.0.1:<发布端口>，
 // host 网络服务用宿主 IP（192.168.1.245）。
-var probeTargets = []ProbeTarget{
-	{ID: "dashboard", Name: "仪表盘 API", Kind: "http", Target: "http://127.0.0.1:9000/api/health"},
-	{ID: "nginx", Name: "Nginx", Kind: "http", Target: "https://192.168.1.245/"},
-	{ID: "gitea", Name: "Gitea (本机)", Kind: "http", Target: "http://127.0.0.1:3000/"},
-	{ID: "dockge", Name: "Dockge", Kind: "http", Target: "http://192.168.1.245:5001/"},
-	{ID: "filebrowser", Name: "Filebrowser", Kind: "http", Target: "http://127.0.0.1:8000/"},
-	{ID: "qbittorrent", Name: "qBittorrent", Kind: "http", Target: "http://192.168.1.245:8080/"},
-	{ID: "ddnsgo", Name: "ddns-go", Kind: "http", Target: "http://192.168.1.245:9876/"},
-	{ID: "mysql", Name: "MySQL", Kind: "tcp", Target: "127.0.0.1:3306"},
-	{ID: "aria2", Name: "Aria2 RPC", Kind: "tcp", Target: "127.0.0.1:6800"},
-	{ID: "gateway", Name: "局域网网关", Kind: "tcp", Target: "192.168.1.1:80"},
-	{ID: "dns1", Name: "DNS 119.29.29.29", Kind: "tcp", Target: "119.29.29.29:53"},
-	{ID: "dns2", Name: "DNS 223.5.5.5", Kind: "tcp", Target: "223.5.5.5:53"},
-	{ID: "doh", Name: "DNS DoH (doh.pub)", Kind: "http", Target: "https://doh.pub/dns-query?name=example.com&type=A"},
-	{ID: "www", Name: "CF Tunnel (www)", Kind: "http", Target: "https://www.ws-catgirl.top/"},
-	{ID: "gitea-web", Name: "Gitea (公网)", Kind: "http", Target: "https://gitea.ws-catgirl.top/"},
-	{ID: "vps-ssh", Name: "VPS SSH", Kind: "tcp", Target: "64.178.99.8:58721"},
-	{ID: "gitea-ssh", Name: "Gitea SSH (frp)", Kind: "tcp", Target: "64.178.99.8:2222"},
-	{ID: "monitor", Name: "Monitor (公网)", Kind: "http", Target: "https://monitor.ws-catgirl.top/"},
-	{ID: "monitor-v6", Name: "Monitor (IPv6 直连)", Kind: "http", Target: "https://ipv6-monitor.ws-catgirl.top/"},
+func defaultProbeTargets() []ProbeTarget {
+	return []ProbeTarget{
+		{ID: "dashboard", Name: "仪表盘 API", Kind: "http", Target: "http://127.0.0.1:9000/api/health"},
+		{ID: "nginx", Name: "Nginx", Kind: "http", Target: "https://192.168.1.245/"},
+		{ID: "gitea", Name: "Gitea (本机)", Kind: "http", Target: "http://127.0.0.1:3000/"},
+		{ID: "dockge", Name: "Dockge", Kind: "http", Target: "http://192.168.1.245:5001/"},
+		{ID: "filebrowser", Name: "Filebrowser", Kind: "http", Target: "http://127.0.0.1:8000/"},
+		{ID: "qbittorrent", Name: "qBittorrent", Kind: "http", Target: "http://192.168.1.245:8080/"},
+		{ID: "ddnsgo", Name: "ddns-go", Kind: "http", Target: "http://192.168.1.245:9876/"},
+		{ID: "mysql", Name: "MySQL", Kind: "tcp", Target: "127.0.0.1:3306"},
+		{ID: "aria2", Name: "Aria2 RPC", Kind: "tcp", Target: "127.0.0.1:6800"},
+		{ID: "gateway", Name: "局域网网关", Kind: "tcp", Target: "192.168.1.1:80"},
+		{ID: "dns1", Name: "DNS 119.29.29.29", Kind: "tcp", Target: "119.29.29.29:53"},
+		{ID: "dns2", Name: "DNS 223.5.5.5", Kind: "tcp", Target: "223.5.5.5:53"},
+		{ID: "doh", Name: "DNS DoH (doh.pub)", Kind: "http", Target: "https://doh.pub/dns-query?name=example.com&type=A"},
+		{ID: "www", Name: "CF Tunnel (www)", Kind: "http", Target: "https://www.ws-catgirl.top/"},
+		{ID: "gitea-web", Name: "Gitea (公网)", Kind: "http", Target: "https://gitea.ws-catgirl.top/"},
+		{ID: "vps-ssh", Name: "VPS SSH", Kind: "tcp", Target: "64.178.99.8:58721"},
+		{ID: "gitea-ssh", Name: "Gitea SSH (frp)", Kind: "tcp", Target: "64.178.99.8:2222"},
+		{ID: "monitor", Name: "Monitor (公网)", Kind: "http", Target: "https://monitor.ws-catgirl.top/"},
+		{ID: "monitor-v6", Name: "Monitor (IPv6 直连)", Kind: "http", Target: "https://ipv6-monitor.ws-catgirl.top/"},
+	}
 }
+
+// loadProbeTargets：优先读取 PROBE_TARGETS_FILE（JSON 数组），否则用内置默认。
+// 模板使用者只需提供自己的 probes.json 即可让探测页适配自己的机器。
+func loadProbeTargets() []ProbeTarget {
+	file := os.Getenv("PROBE_TARGETS_FILE")
+	if file == "" {
+		return defaultProbeTargets()
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		log.Printf("probe: 读取 %s 失败（%v），使用内置目标", file, err)
+		return defaultProbeTargets()
+	}
+	var list []ProbeTarget
+	if err := json.Unmarshal(data, &list); err != nil || len(list) == 0 {
+		log.Printf("probe: 解析 %s 失败（%v），使用内置目标", file, err)
+		return defaultProbeTargets()
+	}
+	log.Printf("probe: 已加载 %d 个自定义探测目标（%s）", len(list), file)
+	return list
+}
+
+var probeTargets = loadProbeTargets()
 
 var (
 	probeMu    sync.Mutex
@@ -65,14 +92,23 @@ var (
 )
 
 var (
-	// 双通道：Homelab 与 VPS 各部署一个 ntfy，互为主备。
-	ntfyURLs = []string{
-		"https://ntfy.ws-catgirl.top/homelab_alerts",
-		"https://vps-ntfy.ws-catgirl.top/homelab_alerts",
-	}
-	ntfyUser = "homelab"
-	ntfyPass = "REDACTED"
+	// ntfy 告警端点：全部由环境变量提供（模板使用者填自己的），未配置则禁用推送。
+	// NTFY_URLS：逗号分隔的 topic 完整 URL，如 https://ntfy.example.com/alerts
+	ntfyURLs = parseEnvList(os.Getenv("NTFY_URLS"))
+	ntfyUser = os.Getenv("NTFY_USER")
+	ntfyPass = os.Getenv("NTFY_PASSWORD")
 )
+
+// parseEnvList 把逗号分隔的环境变量拆成去空白的列表。
+func parseEnvList(s string) []string {
+	out := []string{}
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
 
 // ntfyClient：共享连接池 + 强制 IPv4（避免 AAAA 查询偶发超时），超时放宽到 15s。
 var ntfyClient = &http.Client{
@@ -137,8 +173,12 @@ func ntfyMarkResult(u string, ok bool) {
 	}
 }
 
-// pushNtfyAll 同时推送 Homelab 与 VPS 两个 ntfy 端点（任一端点失败不影响另一端，每端点最多尝试 3 次）。
+// pushNtfyAll 同时推送所有配置的 ntfy 端点（任一端点失败不影响另一端，每端点最多尝试 3 次）。
+// 未配置 NTFY_URLS 时静默跳过。
 func pushNtfyAll(title, body, priority, tags string) {
+	if len(ntfyURLs) == 0 {
+		return
+	}
 	for _, u := range ntfyURLs {
 		if ntfyCoolingDown(u) {
 			continue

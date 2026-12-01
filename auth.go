@@ -111,11 +111,12 @@ func initAuthIfNeeded() {
 		}
 		salt := randomHex(16)
 		hash := hex.EncodeToString(pbkdf2SHA256([]byte(pw), []byte(salt), pbkdf2Iter, pbkdf2KeyLen))
-		if _, err := d.Exec("INSERT INTO users (username, salt, hash) VALUES (?, ?, ?)", "WS-CatGirl", salt, hash); err != nil {
+		adminUser := getenvDefault("DASHBOARD_ADMIN_USER", "admin")
+		if _, err := d.Exec("INSERT INTO users (username, salt, hash) VALUES (?, ?, ?)", adminUser, salt, hash); err != nil {
 			log.Printf("auth: seed admin: %v", err)
 			return
 		}
-		log.Printf("auth: 管理员账户已初始化")
+		log.Printf("auth: 管理员账户已初始化（用户 %q，密码来自 DASHBOARD_ADMIN_PASSWORD）", adminUser)
 	}
 	authReady = true
 }

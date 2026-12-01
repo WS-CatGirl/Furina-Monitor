@@ -49,7 +49,7 @@ func queryMySQL() MySQLInfo {
 		out.Error = err.Error()
 		return out
 	}
-	out.Database = "homelab"
+	out.Database = getenvDefault("MYSQL_DB", "homelab")
 	out.Connected = int(statusInt("Threads_connected"))
 	out.Uptime = int(statusInt("Uptime"))
 	out.Questions = statusInt("Questions")
