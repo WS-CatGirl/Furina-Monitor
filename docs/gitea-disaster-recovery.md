@@ -20,6 +20,10 @@ powershell -ExecutionPolicy Bypass -File C:\Users\White\.gitea-sync\pull-latest.
 powershell -ExecutionPolicy Bypass -File C:\Users\White\.gitea-sync\restore-from-dump.ps1 -DumpFile D:\Gitea-Backup\gitea-dump-xxx.zip
 ```
 
+## 实测（2026-12-02）
+
+dump 2.3MB → 拉取 1 秒 → 恢复约 96 秒 → HTTP 200 → 仓库 HEAD `dd9eec8` 正确。
+
 ## 注意
 
 - Homelab 侧定时 dump **尚未配置**（待做：systemd timer 每天 03:00 dump 到 `/home/samba/shared/Gitea-Backup/`）
