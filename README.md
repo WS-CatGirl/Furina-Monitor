@@ -29,6 +29,25 @@ Furina Homelab 的监控仪表盘（Go 后端 + 原生前端）。
 
 复制 `.env.example` 为 `.env` 并填写。
 
+### 站点配置化（模板化，全部可选）
+
+| 变量 | 说明 |
+|---|---|
+| `DASHBOARD_TITLE` | 浏览器标题 / 站点名，默认 `Furina Homelab` |
+| `DASHBOARD_BRAND` / `DASHBOARD_BRAND_SUB` | 侧栏品牌两行，默认 `Furina` / `Homelab` |
+| `DASHBOARD_AVATAR` | 头像 URL（`/assets/xxx.png` 或 `https://...`）；留空 = 从素材目录随机图片 |
+| `DASHBOARD_MODULES` | 页面开关，逗号分隔；留空 = 全部启用 |
+| `DASHBOARD_BG_VIDEO` | `0` = 禁用视频背景（云电脑/低带宽），默认启用 |
+
+示例：只保留「总览 + Docker + 探测」三页，品牌改为自己的：
+
+```bash
+DASHBOARD_TITLE=My NAS
+DASHBOARD_BRAND=My
+DASHBOARD_BRAND_SUB=NAS
+DASHBOARD_MODULES=overview,docker,probes
+```
+
 ## 构建
 
 ```bash
