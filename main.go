@@ -701,6 +701,7 @@ func main() {
 
 	mux.HandleFunc("/api/login", handleLogin)
 	mux.HandleFunc("/api/logout", handleLogout)
+	mux.HandleFunc("/api/config", handleConfig)
 
 	mux.HandleFunc("/api/history", requireAuth(handleHistory))
 	mux.HandleFunc("/api/probe-history", requireAuth(handleProbeHistory))

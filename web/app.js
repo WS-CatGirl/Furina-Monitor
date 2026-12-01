@@ -13,6 +13,7 @@ const state = {
   lastSparkPush: 0,
   services: null,
   probes: null,
+  cfg: null,
 };
 
 /* ---------- 工具 ---------- */
@@ -104,6 +105,63 @@ function tickClock() {
   if (wClock) wClock.textContent = now.toLocaleTimeString("zh-CN", { hour12: false });
 }
 
+/* ---------- 站点配置（模板化：品牌/头像/模块开关） ---------- */
+async function loadConfig() {
+  try {
+    const res = await fetch("/api/config", { cache: "no-store" });
+    if (res.ok) state.cfg = await res.json();
+  } catch (e) {
+    state.cfg = null;
+  }
+  applyConfig();
+}
+
+function isModuleSet() {
+  const cfg = state.cfg;
+  if (!cfg || !Array.isArray(cfg.modules) || cfg.modules.length === 0) return null;
+  return new Set(cfg.modules);
+}
+
+function isModuleEnabled(page) {
+  const set = isModuleSet();
+  return !set || set.has(page);
+}
+
+function firstEnabledPage() {
+  const set = isModuleSet();
+  if (!set) return "overview";
+  for (const p of PAGES) {
+    if (set.has(p)) return p;
+  }
+  return "overview";
+}
+
+function applyConfig() {
+  const cfg = state.cfg;
+  document.title = (cfg && cfg.title) || "Furina Homelab";
+  const bt = $("brandText");
+  if (bt) {
+    bt.innerHTML = esc((cfg && cfg.brand) || "Furina") + "<span>" + esc((cfg && cfg.brandSub) || "Homelab") + "</span>";
+  }
+  const enabled = isModuleSet();
+  document.querySelectorAll(".nav-item").forEach((el) => {
+    if (!enabled) { el.style.display = ""; return; }
+    el.style.display = enabled.has(el.dataset.page) ? "" : "none";
+  });
+  document.querySelectorAll(".nav-group").forEach((g) => {
+    const items = Array.from(g.querySelectorAll(".nav-item"));
+    const visible = items.some((i) => i.style.display !== "none");
+    g.style.display = visible ? "" : "none";
+  });
+}
+
+function pickAvatarURL() {
+  const cfg = state.cfg;
+  if (cfg && cfg.avatar) return cfg.avatar;
+  const img = pickRandom(state.media.images);
+  return img ? assetURL(img.name) : "";
+}
+
 async function loadMedia() {
   try {
     const res = await fetch("/api/media", { cache: "no-store" });
@@ -120,11 +178,11 @@ function initHero() {
   tickClock();
   setInterval(tickClock, 1000);
 
-  const img = pickRandom(state.media.images);
+  const avURL = pickAvatarURL();
   const avatar = $("avatar");
-  if (img) {
-    avatar.src = assetURL(img.name);
-    avatar.alt = img.name;
+  if (avURL) {
+    avatar.src = avURL;
+    avatar.alt = "avatar";
   } else {
     avatar.style.display = "none";
   }
@@ -134,10 +192,10 @@ function initHero() {
 
 /* ---------- 欢迎页（背景欣赏） ---------- */
 function initWelcomePage() {
-  const img = pickRandom(state.media.images);
+  const avURL = pickAvatarURL();
   const av = $("wAvatar");
   if (av) {
-    if (img) { av.src = assetURL(img.name); av.alt = img.name; }
+    if (avURL) { av.src = avURL; av.alt = "avatar"; }
     else { av.style.display = "none"; }
   }
   const t = $("wTitle"); if (t) t.textContent = pickRandom(WELCOMES);
@@ -154,13 +212,11 @@ function initWelcomeBanner() {
   mask.classList.remove("hide");
   mask.style.display = "flex";
 
-  const img = pickRandom(state.media.images);
+  const avURL = pickAvatarURL();
   const av = $("wbAvatar");
-  if (img) {
-    av.src = assetURL(img.name);
-    av.alt = img.name;
-  } else {
-    av.style.display = "none";
+  if (av) {
+    if (avURL) { av.src = avURL; av.alt = "avatar"; }
+    else { av.style.display = "none"; }
   }
 
   $("wbTitle").textContent = pickRandom(WELCOMES);
@@ -275,7 +331,13 @@ function currentPage() {
 let welcomeBannerShown = false;
 
 function route() {
-  const page = currentPage();
+  let page = currentPage();
+  if (!isModuleEnabled(page)) {
+    page = firstEnabledPage();
+    if (location.hash !== "#/" + page) {
+      location.replace("#/" + page);
+    }
+  }
   const wm = $("welcomeMask");
   if (wm && page !== "overview") { wm.classList.add("hide"); wm.style.display = "none"; }
   if (PROTECTED_PAGES.indexOf(page) >= 0 && !isLoggedIn()) {
@@ -684,7 +746,11 @@ function updateAuthUI() {
 
 /* ---------- 启动 ---------- */
 (async () => {
+  await loadConfig();
   await loadMedia();
+  if (state.cfg && state.cfg.bgVideo === false) {
+    state.media.videos = [];
+  }
   initHero();
   initWelcomeBanner();
   initBackground();
