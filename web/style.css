@@ -630,7 +630,8 @@ body {
   --mist-soft: rgba(168, 212, 245, 0.10);
   --gold: #d9c8a6;
   --gold-faint: rgba(217, 200, 166, 0.10);
-  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  /* 衬线标题字体：优先系统自带，找不到时回退宋体系；不依赖任何外部字体 CDN */
+  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "NSimSun", Georgia, serif;
 }
 
 /* ---- 侧栏 ---- */
@@ -995,3 +996,40 @@ body.sb-collapsed .menu-btn { display: block; }
 .small { font-size: 12px; }
 #storageFiles td:last-child, #storageDirs td:nth-child(2), #storageDirs td:last-child { white-space: nowrap; }
 #storageFiles td:first-child { word-break: break-all; }
+
+/* ============================================================
+   Batch 3：手机端底部 tab 导航（<=640px）
+   手机竖屏时侧栏抽屉改为底部固定 tab，节省屏幕空间
+   ============================================================ */
+@media (max-width: 640px) {
+  .sidebar {
+    top: auto; bottom: 0; left: 0; right: 0;
+    width: auto; height: 58px;
+    flex-direction: row; align-items: center;
+    padding: 0 6px;
+    transform: none;
+    border-right: none;
+    border-top: 1px solid rgba(160, 220, 255, 0.18);
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35);
+    z-index: 50;
+  }
+  .sidebar .brand,
+  .sidebar .sb-collapse,
+  .sidebar .sidebar-foot { display: none; }
+  .sidebar .nav {
+    flex-direction: row; gap: 2px; width: 100%;
+    overflow-x: auto; overflow-y: hidden; flex: 1;
+    scrollbar-width: none;
+  }
+  .sidebar .nav::-webkit-scrollbar { height: 0; }
+  .sidebar .nav-group { display: none; }
+  .nav-item {
+    flex: 0 0 auto; flex-direction: column; gap: 2px;
+    padding: 6px 10px; font-size: 10.5px; border-radius: 10px;
+    box-shadow: none !important;
+  }
+  .nav-item .ni { font-size: 17px; width: auto; }
+  .nav-item.active { background: rgba(125, 211, 252, 0.16); }
+  .menu-btn, .side-mask { display: none !important; }
+  .page { margin-left: 0; padding: 16px 12px 80px; }
+}

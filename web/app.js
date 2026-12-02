@@ -178,6 +178,8 @@ function applyConfig() {
   const dockerOK = !cfg || !cfg.capabilities || cfg.capabilities.docker !== false;
   const dockCard = $("cardDocker");
   if (dockCard) dockCard.style.display = dockerOK ? "" : "none";
+  // 低带宽模式：云电脑/手机流量下关视频背景、降低刷新频率
+  state.lowBW = !!(cfg && cfg.lowBandwidth);
 }
 
 function pickAvatarURL() {
@@ -806,7 +808,7 @@ function updateAuthUI() {
 (async () => {
   await loadConfig();
   await loadMedia();
-  if (state.cfg && state.cfg.bgVideo === false) {
+  if (state.cfg && (state.cfg.bgVideo === false || state.cfg.lowBandwidth)) {
     state.media.videos = [];
   }
   initHero();
@@ -1654,7 +1656,7 @@ let statsTimer = null;
 function scheduleStats() {
   if (statsTimer) { clearTimeout(statsTimer); statsTimer = null; }
   const page = currentPage();
-  const ms = REFRESH_MS[page] || 5000;
+  const ms = (REFRESH_MS[page] || 5000) * (state.lowBW ? 3 : 1);
   statsTimer = setTimeout(function () {
     fetchStats().then(function () {
       if (currentPage() === "probes") loadProbes();

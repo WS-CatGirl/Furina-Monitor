@@ -37,6 +37,7 @@ type dashboardConfig struct {
 	Avatar       string       `json:"avatar"`
 	Modules      []string     `json:"modules"`
 	BgVideo      bool         `json:"bgVideo"`
+	LowBandwidth bool         `json:"lowBandwidth"`
 	Capabilities capabilities `json:"capabilities"`
 }
 
@@ -86,6 +87,7 @@ var appConfig = dashboardConfig{
 	Avatar:       getenvDefault("DASHBOARD_AVATAR", ""),
 	Modules:      parseModules(os.Getenv("DASHBOARD_MODULES")),
 	BgVideo:      getenvDefault("DASHBOARD_BG_VIDEO", "1") != "0",
+	LowBandwidth: getenvDefault("DASHBOARD_LOW_BANDWIDTH", "0") == "1",
 	Capabilities: detectCapabilities(),
 }
 
