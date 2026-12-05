@@ -19,3 +19,4 @@ backup-*/
 # 计划书（仅本地，不提交）
 /PLAN.md
 dist/
+monitor-linux
