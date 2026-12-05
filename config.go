@@ -68,13 +68,13 @@ func detectCapabilities() capabilities {
 	_, dockerErr := os.Stat("/var/run/docker.sock")
 	_, ufwErr := exec.LookPath("ufw")
 	_, smbErr := exec.LookPath("smbd")
-	mysql := os.Getenv("MYSQL_DSN") != "" || os.Getenv("MYSQL_PASSWORD") != ""
+	db := os.Getenv("DATABASE_DSN") != "" || os.Getenv("DB_PASSWORD") != ""
 	_, agentErr := os.Stat(helperSock)
 	return capabilities{
 		Docker: dockerErr == nil,
 		UFW:    ufwErr == nil,
 		SMB:    smbErr == nil,
-		MySQL:  mysql,
+		MySQL:  db,
 		Agent:  agentErr == nil,
 	}
 }

@@ -689,6 +689,9 @@ func writeJSON(w http.ResponseWriter, v any) {
 }
 
 func main() {
+	// 包级变量初始化顺序不确定（config.go 的 appConfig 可能先于 main.go 的 helperSock），
+	// 这里在 main 运行时（所有包级变量已就绪）重新检测能力，避免 agent 检测读到空路径。
+	appConfig.Capabilities = detectCapabilities()
 	go sampleCPU()
 	go sampleNet()
 	go probeLoop()

@@ -11,26 +11,26 @@ import (
 	"sync"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-// ---------- 历史数据（MySQL 31 天） ----------
+// ---------- 历史数据（PostgreSQL 31 天） ----------
 
-// mysqlDSN 由环境变量构造，避免把数据库密码写进源码：
-//   - 优先 MYSQL_DSN：完整 DSN（如 homelab:pw@tcp(127.0.0.1:3306)/homelab?...）
-//   - 否则用 MYSQL_USER / MYSQL_PASSWORD / MYSQL_HOST / MYSQL_DB 拼装
-var mysqlDSN = buildMySQLDSN()
+// dbDSN 由环境变量构造，避免把数据库密码写进源码：
+//   - 优先 DATABASE_DSN：完整 DSN（如 postgres://homelab:pw@127.0.0.1:5432/homelab?sslmode=disable）
+//   - 否则用 DB_USER / DB_PASSWORD / DB_HOST / DB_NAME 拼装
+var dbDSN = buildDBDSN()
 
-func buildMySQLDSN() string {
-	if dsn := os.Getenv("MYSQL_DSN"); dsn != "" {
+func buildDBDSN() string {
+	if dsn := os.Getenv("DATABASE_DSN"); dsn != "" {
 		return dsn
 	}
 	return fmt.Sprintf(
-		"%s:%s@tcp(%s)/%s?charset=utf8mb4&parseTime=true&loc=Local&timeout=5s&readTimeout=5s&writeTimeout=5s",
-		getenvDefault("MYSQL_USER", "homelab"),
-		os.Getenv("MYSQL_PASSWORD"),
-		getenvDefault("MYSQL_HOST", "127.0.0.1:3306"),
-		getenvDefault("MYSQL_DB", "homelab"),
+		"postgres://%s:%s@%s/%s?sslmode=disable&connect_timeout=5",
+		getenvDefault("DB_USER", "homelab"),
+		os.Getenv("DB_PASSWORD"),
+		getenvDefault("DB_HOST", "127.0.0.1:5432"),
+		getenvDefault("DB_NAME", "homelab"),
 	)
 }
 
@@ -58,7 +58,7 @@ func setDB(d *sql.DB) *sql.DB {
 
 // connectDB 尝试建立一次连接（含 Ping），成功则替换全局连接。
 func connectDB() error {
-	d, err := sql.Open("mysql", mysqlDSN)
+	d, err := sql.Open("pgx", dbDSN)
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func connectDB() error {
 	if old := setDB(d); old != nil {
 		old.Close()
 	}
-	log.Printf("mysql connected (history)")
+	log.Printf("postgres connected (history)")
 	return nil
 }
 
@@ -194,7 +194,7 @@ func writeSample(st Stats) {
 		diskPct = st.Disk[0].Percent
 	}
 	_, err := d.Exec(
-		"INSERT INTO samples(ts,cpu,mem,disk,load1,load5,load15,temp,rx,tx) VALUES(NOW(),?,?,?,?,?,?,?,?,?)",
+		"INSERT INTO samples(ts,cpu,mem,disk,load1,load5,load15,temp,rx,tx) VALUES(NOW(),$1,$2,$3,$4,$5,$6,$7,$8,$9)",
 		st.CPU.Percent, st.Mem.Percent, diskPct,
 		st.Load[0], st.Load[1], st.Load[2],
 		st.Temp.Temp, st.Net.RxRate, st.Net.TxRate,
@@ -216,7 +216,7 @@ func writeProbeAgg(agg map[string]*probeAgg) {
 			avg = a.lat / float64(total)
 		}
 		if _, err := d.Exec(
-			"INSERT INTO probe_samples(ts,probe_id,ok_count,fail_count,avg_latency) VALUES(NOW(),?,?,?,?)",
+			"INSERT INTO probe_samples(ts,probe_id,ok_count,fail_count,avg_latency) VALUES(NOW(),$1,$2,$3,$4)",
 			id, a.ok, a.fail, avg,
 		); err != nil {
 			log.Printf("insert probe agg: %v", err)
@@ -230,10 +230,10 @@ func cleanupOld() {
 		return
 	}
 	cut := time.Now().AddDate(0, 0, -31).Format("2006-01-02 15:04:05")
-	if _, err := d.Exec("DELETE FROM samples WHERE ts < ?", cut); err != nil {
+	if _, err := d.Exec("DELETE FROM samples WHERE ts < $1", cut); err != nil {
 		log.Printf("cleanup samples: %v", err)
 	}
-	if _, err := d.Exec("DELETE FROM probe_samples WHERE ts < ?", cut); err != nil {
+	if _, err := d.Exec("DELETE FROM probe_samples WHERE ts < $1", cut); err != nil {
 		log.Printf("cleanup probe_samples: %v", err)
 	}
 }
@@ -279,13 +279,13 @@ func queryHistory(rg string) []HistPoint {
 	}
 	bucket, from := bucketAndWindow(rg)
 	rows, err := d.Query(`
-		SELECT MIN(UNIX_TIMESTAMP(ts)) t,
+		SELECT MIN(EXTRACT(EPOCH FROM ts)::bigint) t,
 		       AVG(cpu), AVG(mem), AVG(disk),
 		       AVG(load1), AVG(load5), AVG(load15),
 		       AVG(temp), AVG(rx), AVG(tx)
 		FROM samples
-		WHERE ts >= ?
-		GROUP BY FLOOR(UNIX_TIMESTAMP(ts)/?)
+		WHERE ts >= $1
+		GROUP BY FLOOR(EXTRACT(EPOCH FROM ts)::numeric / $2)
 		ORDER BY t`, from, bucket)
 	if err != nil {
 		log.Printf("history query: %v", err)
@@ -329,10 +329,10 @@ func queryProbeHistory(rg string) []ProbeHistSeries {
 		bucket = 60
 	}
 	rows, err := d.Query(`
-		SELECT probe_id, FLOOR(UNIX_TIMESTAMP(ts)/?) b,
-		       SUM(ok_count), SUM(fail_count), AVG(avg_latency)
+		SELECT probe_id, FLOOR(EXTRACT(EPOCH FROM ts)::numeric / $1)::bigint b,
+		       SUM(ok_count), SUM(fail_count), AVG(avg_latency)::float8
 		FROM probe_samples
-		WHERE ts >= ?
+		WHERE ts >= $2
 		GROUP BY probe_id, b
 		ORDER BY b`, bucket, from)
 	if err != nil {

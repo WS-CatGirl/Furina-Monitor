@@ -90,13 +90,13 @@ func initAuthIfNeeded() {
 		return
 	}
 	if _, err := d.Exec(`CREATE TABLE IF NOT EXISTS users (
-		id INT AUTO_INCREMENT PRIMARY KEY,
+		id BIGSERIAL PRIMARY KEY,
 		username VARCHAR(64) NOT NULL UNIQUE,
 		salt VARCHAR(64) NOT NULL,
 		hash VARCHAR(128) NOT NULL,
-		active TINYINT NOT NULL DEFAULT 1,
-		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`); err != nil {
+		active SMALLINT NOT NULL DEFAULT 1,
+		created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+	)`); err != nil {
 		log.Printf("auth: create users table: %v", err)
 		return
 	}
@@ -112,7 +112,7 @@ func initAuthIfNeeded() {
 		salt := randomHex(16)
 		hash := hex.EncodeToString(pbkdf2SHA256([]byte(pw), []byte(salt), pbkdf2Iter, pbkdf2KeyLen))
 		adminUser := getenvDefault("DASHBOARD_ADMIN_USER", "admin")
-		if _, err := d.Exec("INSERT INTO users (username, salt, hash) VALUES (?, ?, ?)", adminUser, salt, hash); err != nil {
+		if _, err := d.Exec("INSERT INTO users (username, salt, hash) VALUES ($1, $2, $3)", adminUser, salt, hash); err != nil {
 			log.Printf("auth: seed admin: %v", err)
 			return
 		}
@@ -151,7 +151,7 @@ func checkLogin(username, password string) (bool, string) {
 
 	var salt, hash string
 	var active int
-	if err := d.QueryRow("SELECT salt, hash, active FROM users WHERE username = ?", username).Scan(&salt, &hash, &active); err != nil || active != 1 {
+	if err := d.QueryRow("SELECT salt, hash, active FROM users WHERE username = $1", username).Scan(&salt, &hash, &active); err != nil || active != 1 {
 		recordLoginFail(username)
 		return false, "用户名或密码错误"
 	}

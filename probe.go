@@ -48,7 +48,7 @@ func defaultProbeTargets() []ProbeTarget {
 		{ID: "filebrowser", Name: "Filebrowser", Kind: "http", Target: "http://127.0.0.1:8000/"},
 		{ID: "qbittorrent", Name: "qBittorrent", Kind: "http", Target: "http://192.168.1.245:8080/"},
 		{ID: "ddnsgo", Name: "ddns-go", Kind: "http", Target: "http://192.168.1.245:9876/"},
-		{ID: "mysql", Name: "MySQL", Kind: "tcp", Target: "127.0.0.1:3306"},
+		{ID: "postgres", Name: "PostgreSQL", Kind: "tcp", Target: "127.0.0.1:5432"},
 		{ID: "aria2", Name: "Aria2 RPC", Kind: "tcp", Target: "127.0.0.1:6800"},
 		{ID: "gateway", Name: "局域网网关", Kind: "tcp", Target: "192.168.1.1:80"},
 		{ID: "dns1", Name: "DNS 119.29.29.29", Kind: "tcp", Target: "119.29.29.29:53"},

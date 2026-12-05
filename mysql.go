@@ -2,8 +2,10 @@ package main
 
 import (
 	"net/http"
-	"strconv"
 )
+
+// /api/mysql：数据库统计页（PostgreSQL 版）。
+// 字段名沿用原 MySQL 页面（前端 JS 无需改动），内容来自 PG 系统视图。
 
 type MySQLTable struct {
 	Name      string `json:"name"`
@@ -25,19 +27,6 @@ type MySQLInfo struct {
 	Tables    []MySQLTable `json:"tables"`
 }
 
-func statusInt(name string) int64 {
-	d := getDB()
-	if d == nil {
-		return 0
-	}
-	var k, v string
-	if err := d.QueryRow("SHOW GLOBAL STATUS WHERE Variable_name = '"+name+"'").Scan(&k, &v); err != nil {
-		return 0
-	}
-	n, _ := strconv.ParseInt(v, 10, 64)
-	return n
-}
-
 func queryMySQL() MySQLInfo {
 	out := MySQLInfo{OK: false, Tables: []MySQLTable{}}
 	d := getDB()
@@ -45,32 +34,50 @@ func queryMySQL() MySQLInfo {
 		out.Error = "数据库连接未初始化"
 		return out
 	}
-	if err := d.QueryRow("SELECT VERSION()").Scan(&out.Version); err != nil {
+	if err := d.QueryRow("SELECT version()").Scan(&out.Version); err != nil {
 		out.Error = err.Error()
 		return out
 	}
-	out.Database = getenvDefault("MYSQL_DB", "homelab")
-	out.Connected = int(statusInt("Threads_connected"))
-	out.Uptime = int(statusInt("Uptime"))
-	out.Questions = statusInt("Questions")
+	out.Database = getenvDefault("DB_NAME", "homelab")
+
+	var connected int
+	if err := d.QueryRow("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()").Scan(&connected); err == nil {
+		out.Connected = connected
+	}
+
+	var uptime int64
+	if err := d.QueryRow("SELECT EXTRACT(EPOCH FROM (now() - pg_postmaster_start_time()))::bigint").Scan(&uptime); err == nil {
+		out.Uptime = int(uptime)
+	}
+
+	var xacts int64
+	if err := d.QueryRow("SELECT COALESCE(SUM(xact_commit + xact_rollback),0)::bigint FROM pg_stat_database WHERE datname = current_database()").Scan(&xacts); err == nil {
+		out.Questions = xacts
+	}
+
+	var dbsize int64
+	if err := d.QueryRow("SELECT pg_database_size(current_database())").Scan(&dbsize); err == nil {
+		out.DbSize = dbsize
+	}
 
 	rows, err := d.Query(`
-		SELECT TABLE_NAME, TABLE_ROWS, DATA_LENGTH, INDEX_LENGTH, ENGINE
-		FROM information_schema.TABLES
-		WHERE TABLE_SCHEMA = DATABASE()
-		ORDER BY TABLE_NAME`)
+		SELECT c.relname, COALESCE(s.n_live_tup,0),
+		       COALESCE(pg_total_relation_size(c.oid),0) - COALESCE(pg_indexes_size(c.oid),0),
+		       COALESCE(pg_indexes_size(c.oid),0), ''
+		FROM pg_class c
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
+		WHERE n.nspname = current_schema() AND c.relkind = 'r'
+		ORDER BY c.relname`)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
-			var t MySQLTable
 			var name, engine string
 			var tr, dl, il int64
 			if err := rows.Scan(&name, &tr, &dl, &il, &engine); err != nil {
 				continue
 			}
-			t = MySQLTable{Name: name, Rows: tr, DataSize: dl, IndexSize: il, Engine: engine}
-			out.DbSize += dl + il
-			out.Tables = append(out.Tables, t)
+			out.Tables = append(out.Tables, MySQLTable{Name: name, Rows: tr, DataSize: dl, IndexSize: il, Engine: engine})
 		}
 	}
 	out.OK = true
